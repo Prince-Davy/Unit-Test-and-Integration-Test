@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers(disabledWithoutDocker = true)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@org.springframework.test.context.ActiveProfiles("local-demo")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class StudentPostgresTest {
     @Container

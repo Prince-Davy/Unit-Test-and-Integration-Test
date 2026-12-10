@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: studentdb
+      POSTGRES_USER: student
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run bash scripts/setup-local.sh}
+    volumes: [student-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U student -d studentdb"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: http://localhost:8081
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?Set a local admin password}
+      DEMO_EDITOR_PASSWORD: ${DEMO_EDITOR_PASSWORD:?Set a local editor password}
+      DEMO_READER_PASSWORD: ${DEMO_READER_PASSWORD:?Set a local reader password}
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: [./keycloak/student-demo-realm.json:/opt/keycloak/data/import/student-demo-realm.json:ro]
+  api:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://db:5432/studentdb
+      DB_USERNAME: student
+      DB_PASSWORD: ${DB_PASSWORD:?Set a local DB password}
+      JWT_ISSUER: http://localhost:8081/realms/student-demo
+      JWT_JWKS: http://keycloak:8080/realms/student-demo/protocol/openid-connect/certs
+    depends_on:
+      db: {condition: service_healthy}
+      keycloak: {condition: service_started}
+    ports: ["127.0.0.1:8080:8080"]
+  ui:
+    build: ./frontend
+    depends_on: [api]
+    ports: ["127.0.0.1:4200:8080"]
+volumes:
+  student-data:

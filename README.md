@@ -1,84 +1,72 @@
-# Student API — Java 21 & Spring Boot
+# Student Studio — Java / Angular full-stack portfolio
 
-A personal backend portfolio project demonstrating a layered REST API, validation, automated tests and containerized delivery. This is a learning and demonstration project, not a production-ready student management system.
+A personal demonstration of a secure student directory. The goal is to illustrate maintainable software delivery, not to operate a real student information system. Use fictional data only.
 
-## Technology
+## Stack and capabilities
 
-- Java 21, Spring Boot 4.1.3, Maven
-- Spring MVC, Spring Data JPA, Bean Validation
-- H2 for disposable local data, PostgreSQL for the development profile
-- JUnit Jupiter, Mockito, MockMvc, AssertJ, Testcontainers 2
-- OpenAPI/Swagger UI, Docker
+- Java 21, Spring Boot 4.1.3, REST and OpenAPI
+- Angular 21, TypeScript, reactive forms, accessible responsive interface
+- Hexagonal-style architecture: domain record and input/output ports, Spring application service, JPA persistence adapter and HTTP adapter
+- PostgreSQL, H2 for isolated tests, validation and HTTP error mapping
+- Keycloak OAuth2 / OpenID Connect, authorization code with PKCE, JWT issuer/audience checks, reader/editor access control
+- JUnit, Mockito, MockMvc, Testcontainers and Playwright
+- Docker Compose, GitHub Actions CI and browser-level checks
 
-The project has been migrated from Spring Boot 3.2 through 3.5 to Spring Boot 4.1.3, using Springdoc OpenAPI 3.2.1 and the modular Spring Boot test starters.
+## Run the local demonstration
 
-## Run locally
-
-Requires JDK 21 and Maven. The default profile uses an in-memory H2 database and recreates the schema on restart. Use synthetic data only.
+Prerequisites: Docker with Compose, Bash and OpenSSL. Clone the repository, select the intended branch, then:
 
 ```bash
-mvn -B -ntp clean verify
-mvn spring-boot:run
+bash scripts/setup-local.sh
+docker compose up --build -d
 ```
 
-Open [Swagger UI](http://localhost:8080/swagger-ui.html) or the [OpenAPI document](http://localhost:8080/v3/api-docs).
+Open [Student Studio](http://localhost:4200/). Keycloak authenticates the user. The two fictional accounts are `editor` (create/read/update/delete) and `reader` (read-only). Their randomly generated local passwords are in your ignored `.env` file, under `DEMO_EDITOR_PASSWORD` and `DEMO_READER_PASSWORD`. The admin console is at [localhost:8081](http://localhost:8081/). Open [Swagger UI](http://localhost:8080/swagger-ui.html) for the API description. API calls require a valid access token for the student API. All published ports are loopback-only.
 
-## REST API
+Stop services with `docker compose down`. PostgreSQL data persists in the local volume; `docker compose down -v` additionally deletes the demonstration database. The Keycloak development container imports the realm on startup.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Angular UI] -->|OIDC authorization code + PKCE| KC[Keycloak]
+  UI -->|REST + access token| WEB[HTTP adapter / Spring Security]
+  WEB --> IN[StudentUseCases]
+  IN --> APP[StudentService]
+  APP --> DOMAIN[StudentData]
+  APP --> OUT[StudentStore]
+  OUT --> JPA[JPA persistence adapter]
+  JPA --> DB[(PostgreSQL)]
+  WEB -. JWT verification .-> KC
+```
+
+The domain model and ports do not depend on JPA or HTTP. The application service uses Spring transaction boundaries. The persistence adapter owns entity conversion. The original repository package spelling is retained to avoid unnecessary migration.
 
 | Method | Path | Expected response |
 | --- | --- | --- |
-| GET | /api/v1/students/all | 200 — students |
-| GET | /api/v1/students/id?studentId=1 | 200 — ID, or 404 |
-| POST | /api/v1/students | 201 — created; 400 invalid input; 409 duplicate email |
-| DELETE | /api/v1/students/{studentId} | 204 — deleted, or 404 |
+| GET | /api/v1/students | 200 list (reader/editor) |
+| GET | /api/v1/students/{id} | 200 / 404 |
+| POST | /api/v1/students | 201 / 400 / 409 (editor) |
+| PUT | /api/v1/students/{id} | 200 / 400 / 404 / 409 (editor) |
+| DELETE | /api/v1/students/{id} | 204 / 404 (editor) |
 
-Example:
+Legacy GET /all and GET /id?studentId=1 remain available. Requests without a token receive 401; insufficient roles receive 403.
 
-```bash
-curl -X POST http://localhost:8080/api/v1/students \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Alex","email":"alex@example.test","gender":"OTHER"}'
-curl http://localhost:8080/api/v1/students/all
-```
-
-## PostgreSQL development profile
-
-Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in your local environment. For example, the URL format is `jdbc:postgresql://localhost:5432/studentdb`. Never commit real credentials. The optional `DB_DDL_AUTO` defaults to `update` for local development only.
+## Validation
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
+mvn -B -ntp clean verify
+cd frontend
+npm install
+npm run build
 ```
 
-## Tests
+The backend suite exercises the application service, web adapter, authorization and database. PostgreSQL Testcontainers requires Docker. With the Compose stack running, install Chromium with `npx playwright install chromium`, export the demo passwords from your local .env, then run `npm run test:e2e` inside frontend. CI builds the images, verifies OpenAPI and unauthenticated access, and runs editor/reader browser journeys. Consult the CI results for the exact commit before relying on the application.
 
-`mvn clean verify` runs the unit, web-layer and repository tests. The PostgreSQL test uses Testcontainers and is skipped if Docker is unavailable. Use a running Docker engine for full validation.
+## Security scope
 
-## Docker
+This is a local development demonstration: Keycloak runs in development mode, the API uses HTTP on loopback, and the dev database uses Hibernate schema update. Use real TLS, supported hardened images, database migrations, secret management, authorization review, dependency auditing and monitoring before any production use. The explicit local-demo profile disables authentication for local synthetic-data tests and binds to loopback by default; do not expose it. The default profile and Compose require JWT authentication. Do not commit .env or reuse old database credentials. Previously committed secrets, if real, require rotation and history remediation independently of this change.
 
-```bash
-docker build -t student-api:local .
-docker run --rm -p 127.0.0.1:8080:8080 student-api:local
-```
+## Portfolio context
 
-The default container uses disposable H2 data and runs as an unprivileged user. The API has no authentication and must not be exposed publicly or used with personal data.
-
-## Structure
-
-```text
-src/main/java/org/popinsky/unittest/
-  controller/    HTTP endpoints and request validation
-  service/       Business rules and transaction boundaries
-  repositiory/   Spring Data persistence
-  model/         Student entity
-  exception/     Domain errors mapped to HTTP statuses
-src/test/java/   Service, MVC, JPA and PostgreSQL test cases
-```
-
-## Further improvements
-
-- Add database migrations, authentication and authorization.
-- Handle concurrent duplicate-email inserts with a consistent error response.
-- Extend validation, pagination and integration coverage.
-- Review CI results for the current commit before presenting it as validated.
-
-The project intentionally preserves the original API paths and existing learning exercise.
+This repository is a personal project improved with AI-assisted development. It is not client or employer code. The architecture, tests and documented setup are intended as a technical discussion example; no deployment or customer outcome is claimed.

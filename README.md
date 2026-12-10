@@ -4,13 +4,13 @@ A personal backend portfolio project demonstrating a layered REST API, validatio
 
 ## Technology
 
-- Java 21, Spring Boot 3.5.16, Maven
+- Java 21, Spring Boot 4.1.3, Maven
 - Spring MVC, Spring Data JPA, Bean Validation
 - H2 for disposable local data, PostgreSQL for the development profile
-- JUnit 5, Mockito, MockMvc, AssertJ, Testcontainers
+- JUnit Jupiter, Mockito, MockMvc, AssertJ, Testcontainers 2
 - OpenAPI/Swagger UI, Docker
 
-The Spring Boot 3.5 line is used here as an intermediate migration from 3.2. It has reached the end of open-source support; upgrade to a supported Spring Boot generation before production use.
+The project has been migrated from Spring Boot 3.2 through 3.5 to Spring Boot 4.1.3, using Springdoc OpenAPI 3.2.1 and the modular Spring Boot test starters.
 
 ## Run locally
 
@@ -76,10 +76,9 @@ src/test/java/   Service, MVC, JPA and PostgreSQL test cases
 
 ## Further improvements
 
-- Migrate to a supported Spring Boot generation.
 - Add database migrations, authentication and authorization.
 - Handle concurrent duplicate-email inserts with a consistent error response.
 - Extend validation, pagination and integration coverage.
-- Verify build, tests and Docker image in CI before presenting the project as validated.
+- Review CI results for the current commit before presenting it as validated.
 
 The project intentionally preserves the original API paths and existing learning exercise.

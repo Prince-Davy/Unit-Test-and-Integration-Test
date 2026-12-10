@@ -21,3 +21,30 @@ jobs:
         run: mvn -B -ntp clean verify
       - name: Build container
         run: docker build -t student-api:ci .
+      - name: Smoke test container and OpenAPI
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name student-api-smoke -p 127.0.0.1:8080:8080 student-api:ci
+          trap 'docker logs student-api-smoke; docker rm -f student-api-smoke' EXIT
+          base=http://127.0.0.1:8080
+          for i in {1..60}; do
+            if curl -fsS "$base/api/v1/students/all" >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          curl -fsS "$base/v3/api-docs" | jq -e '.paths["/api/v1/students"] != null'
+          payload='{"name":"Demo Student","email":"demo@example.test","gender":"OTHER"}'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$payload" "$base/api/v1/students")" = 201
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "$payload" "$base/api/v1/students")" = 409
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"name":"Demo","email":"invalid","gender":"OTHER"}' "$base/api/v1/students")" = 400
+          id=$(curl -fsS "$base/api/v1/students/all" | jq -er '.[] | select(.email=="demo@example.test") | .id')
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$base/api/v1/students/$id")" = 204
+          curl -fsS "$base/api/v1/students/all" | jq -e 'length == 0'
+      - name: Upload Maven test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7

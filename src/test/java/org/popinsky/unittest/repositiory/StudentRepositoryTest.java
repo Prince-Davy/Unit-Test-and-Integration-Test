@@ -5,29 +5,22 @@ import org.popinsky.unittest.Gender;
 import org.popinsky.unittest.model.Student;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.context.SpringBootTest;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
 @DataJpaTest
 class StudentRepositoryTest {
-
     @Autowired
-    private StudentRepository  studentRepositoryTest;
+    private StudentRepository repository;
 
     @Test
-    void itShouldCheckIfStudentExistsEmail() {
-        //given
-        String email = "jamila@gmail.com";
-        Student student = new Student(
-                "Jamila",
-                email,
-                Gender.MALE);
-        studentRepositoryTest.save(student);
-        //when
-        boolean existsEmail = studentRepositoryTest.selectExistsEmail(email);
-        //then
-        assertThat(existsEmail).isTrue();
+    void findsExistingEmail() {
+        repository.saveAndFlush(new Student("Alex", "alex@example.test", Gender.OTHER));
+        assertThat(repository.selectExistsEmail("alex@example.test")).isTrue();
+    }
+
+    @Test
+    void returnsFalseForUnknownEmail() {
+        assertThat(repository.selectExistsEmail("unknown@example.test")).isFalse();
     }
 }

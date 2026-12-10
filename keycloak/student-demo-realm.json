@@ -1,0 +1,89 @@
+{
+  "realm": "student-demo",
+  "enabled": true,
+  "registrationAllowed": false,
+  "sslRequired": "external",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "student-reader"
+      },
+      {
+        "name": "student-editor"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "student-ui",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/"
+      },
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "name": "student-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "student-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "editor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Editor",
+      "email": "editor@example.test",
+      "realmRoles": [
+        "student-editor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_EDITOR_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "reader",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Reader",
+      "email": "reader@example.test",
+      "realmRoles": [
+        "student-reader"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_READER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
